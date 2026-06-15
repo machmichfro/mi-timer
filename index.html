@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mi-Timer">
+<meta name="theme-color" content="#0F6E56">
+<title>Mi-Timer</title>
+
+<link rel="manifest" href="manifest.json">
+
+<!-- Apple Touch Icon inline via SVG data URI -->
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%230F6E56'/%3E%3Ctext x='90' y='70' text-anchor='middle' font-family='system-ui' font-size='44' font-weight='600' fill='%23E1F5EE'%3EMi%3C/text%3E%3Ctext x='90' y='118' text-anchor='middle' font-family='system-ui' font-size='26' fill='%235DCAA5'%3ETimer%3C/text%3E%3C/svg%3E">
+
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --green: #0F6E56;
+  --green-mid: #1D9E75;
+  --green-light: #5DCAA5;
+  --green-bg: #E1F5EE;
+  --green-dark: #085041;
+  --bg: #FAFAF9;
+  --bg2: #F1F0EB;
+  --surface: #FFFFFF;
+  --text: #1C1C1A;
+  --muted: #6B6B67;
+  --border: rgba(0,0,0,0.10);
+  --border-strong: rgba(0,0,0,0.18);
+  --radius: 14px;
+  --radius-sm: 9px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0E0E0C;
+    --bg2: #1A1A17;
+    --surface: #222220;
+    --text: #F0EFE8;
+    --muted: #8A8A84;
+    --border: rgba(255,255,255,0.09);
+    --border-strong: rgba(255,255,255,0.16);
+    --green-bg: #04342C;
+    --green-light: #1D9E75;
+    --green-dark: #9FE1CB;
+  }
+}
+
+html, body {
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+.app {
+  min-height: 100%;
+  padding: calc(var(--safe-top) + 1.25rem) 1.25rem calc(var(--safe-bottom) + 1.5rem);
+  max-width: 420px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+/* Header */
+.header {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.header-mi { font-size: 22px; font-weight: 700; color: var(--green); letter-spacing: -0.5px; }
+.header-rest { font-size: 22px; font-weight: 300; color: var(--text); letter-spacing: -0.5px; }
+
+/* Section */
+.section { display: flex; flex-direction: column; gap: 8px; }
+.label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  padding-left: 2px;
+}
+
+/* Pill grid */
+.pill-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.pill {
+  background: var(--surface);
+  border: 0.5px solid var(--border);
+  border-radius: 20px;
+  padding: 7px 14px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s, transform 0.08s;
+  -webkit-tap-highlight-color: transparent;
+}
+.pill:active { transform: scale(0.95); }
+.pill.active {
+  background: var(--green-bg);
+  border-color: var(--green-mid);
+  color: var(--green-dark);
+}
+
+/* Timer display */
+.timer-display {
+  background: var(--surface);
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius);
+  padding: 2rem 1rem 1.5rem;
+  text-align: center;
+  position: relative;
+  overflow: hidden;
+}
+.timer-display::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+  background: var(--green-mid);
+  transform: scaleX(1);
+  transform-origin: left;
+  transition: transform 1s linear;
+}
+.phase-badge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--green-dark);
+  background: var(--green-bg);
+  border-radius: 10px;
+  padding: 3px 10px;
+  margin-bottom: 0.75rem;
+}
+.time-big {
+  font-size: 72px;
+  font-weight: 200;
+  letter-spacing: -3px;
+  line-height: 1;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.round-info {
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 0.5rem;
+}
+
+/* Controls */
+.controls { display: flex; gap: 10px; }
+.btn {
+  flex: 1;
+  padding: 14px;
+  border-radius: var(--radius-sm);
+  border: 0.5px solid var(--border-strong);
+  font-size: 16px;
+  font-weight: 500;
+  cursor: pointer;
+  background: var(--surface);
+  color: var(--text);
+  transition: background 0.12s, transform 0.08s;
+  -webkit-tap-highlight-color: transparent;
+}
+.btn:active { transform: scale(0.97); }
+.btn.primary {
+  background: var(--green);
+  color: white;
+  border-color: var(--green);
+  flex: 2;
+}
+.btn.primary:active { background: var(--green-dark); }
+
+/* Sound upload */
+.sound-upload {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--surface);
+  border: 0.5px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 14px 16px;
+  cursor: pointer;
+  transition: background 0.12s;
+  -webkit-tap-highlight-color: transparent;
+}
+.sound-upload.has-sound {
+  border-style: solid;
+  border-color: var(--green-mid);
+  background: var(--green-bg);
+}
+.sound-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: var(--bg2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+.has-sound .sound-icon { background: var(--green-mid); }
+.sound-text { flex: 1; min-width: 0; }
+.sound-main { font-size: 14px; font-weight: 500; color: var(--text); }
+.sound-sub { font-size: 12px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.has-sound .sound-main { color: var(--green-dark); }
+
+/* Test sound button */
+.test-btn {
+  font-size: 12px;
+  color: var(--green);
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 4px 0;
+  font-weight: 500;
+  display: none;
+}
+.has-sound ~ .test-btn { display: block; }
+
+/* Progress bar on timer */
+.progress-bar {
+  height: 3px;
+  background: var(--green-bg);
+  border-radius: 2px;
+  margin-top: 1rem;
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  background: var(--green-mid);
+  border-radius: 2px;
+  transition: width 0.9s linear;
+  width: 100%;
+}
+
+input[type=file] { display: none; }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <div class="header">
+    <span class="header-mi">Mi</span><span class="header-rest">-Timer</span>
+  </div>
+
+  <div class="section">
+    <div class="label">Intervall</div>
+    <div class="pill-grid" id="interval-pills"></div>
+  </div>
+
+  <div class="section">
+    <div class="label">Pause</div>
+    <div class="pill-grid" id="pause-pills"></div>
+  </div>
+
+  <div class="timer-display" id="timer-display">
+    <div class="phase-badge" id="phase-badge">Intervall</div>
+    <div class="time-big" id="time-display">0:30</div>
+    <div class="round-info" id="round-info">Runde 1</div>
+    <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+  </div>
+
+  <div class="controls">
+    <button class="btn primary" id="main-btn" onclick="toggleTimer()">Start</button>
+    <button class="btn" onclick="resetTimer()">Reset</button>
+  </div>
+
+  <div class="section">
+    <div class="label">Gong / Ton</div>
+    <label class="sound-upload" id="sound-label" for="audio-file">
+      <div class="sound-icon" id="sound-icon">🔔</div>
+      <div class="sound-text">
+        <div class="sound-main" id="sound-main">Eigenen Ton hochladen</div>
+        <div class="sound-sub" id="sound-sub">MP3, WAV, M4A — tippen zum Auswählen</div>
+      </div>
+      <input type="file" id="audio-file" accept="audio/*" onchange="loadAudio(event)">
+    </label>
+    <button class="test-btn" id="test-btn" onclick="playSound()">▶ Ton testen</button>
+  </div>
+
+</div>
+
+<script>
+const INTERVALS = ['0:15','0:30','0:45','1:00','1:15','1:30','1:45','2:00','2:15','2:30','2:45','3:00'];
+const PAUSES    = ['0:15','0:30','0:45','1:00','1:30','2:00','3:00'];
+
+let selInterval = '0:30';
+let selPause    = '0:30';
+let running     = false;
+let phase       = 'interval';
+let remaining   = 30;
+let totalSecs   = 30;
+let round       = 1;
+let ticker      = null;
+let audioCtx    = null;
+let audioBuffer = null;
+
+function parseSecs(str) {
+  const [m, s] = str.split(':').map(Number);
+  return m * 60 + s;
+}
+
+function fmtTime(sec) {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return m + ':' + (s < 10 ? '0' : '') + s;
+}
+
+function buildPills(containerId, items, selected, onSelect) {
+  const c = document.getElementById(containerId);
+  c.innerHTML = '';
+  items.forEach(v => {
+    const p = document.createElement('button');
+    p.className = 'pill' + (v === selected ? ' active' : '');
+    p.textContent = v;
+    p.onclick = () => {
+      if (running) return;
+      onSelect(v);
+      buildPills(containerId, items, v, onSelect);
+    };
+    c.appendChild(p);
+  });
+}
+
+function updateDisplay() {
+  document.getElementById('time-display').textContent = fmtTime(remaining);
+  document.getElementById('phase-badge').textContent = phase === 'interval' ? 'Intervall' : 'Pause';
+  document.getElementById('round-info').textContent = 'Runde ' + round;
+  const pct = (remaining / totalSecs) * 100;
+  document.getElementById('progress-fill').style.width = pct + '%';
+}
+
+function toggleTimer() {
+  if (running) {
+    clearInterval(ticker);
+    running = false;
+    document.getElementById('main-btn').textContent = 'Weiter';
+  } else {
+    running = true;
+    document.getElementById('main-btn').textContent = 'Pause';
+    ticker = setInterval(tick, 1000);
+  }
+}
+
+function tick() {
+  remaining--;
+  if (remaining <= 0) {
+    playSound();
+    if (phase === 'interval') {
+      phase = 'pause';
+      totalSecs = parseSecs(selPause);
+      remaining = totalSecs;
+    } else {
+      phase = 'interval';
+      round++;
+      totalSecs = parseSecs(selInterval);
+      remaining = totalSecs;
+    }
+  }
+  updateDisplay();
+}
+
+function resetTimer() {
+  clearInterval(ticker);
+  running = false;
+  phase = 'interval';
+  round = 1;
+  totalSecs = parseSecs(selInterval);
+  remaining = totalSecs;
+  document.getElementById('main-btn').textContent = 'Start';
+  document.getElementById('progress-fill').style.transition = 'none';
+  updateDisplay();
+  setTimeout(() => {
+    document.getElementById('progress-fill').style.transition = 'width 0.9s linear';
+  }, 50);
+}
+
+async function loadAudio(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  audioCtx = audioCtx || new AudioContext();
+  const buf = await file.arrayBuffer();
+  audioBuffer = await audioCtx.decodeAudioData(buf);
+
+  const lbl = document.getElementById('sound-label');
+  lbl.classList.add('has-sound');
+  document.getElementById('sound-icon').textContent = '✓';
+  document.getElementById('sound-main').textContent = file.name;
+  document.getElementById('sound-sub').textContent = 'Ton geladen — tippen zum Ändern';
+  document.getElementById('test-btn').style.display = 'block';
+}
+
+function playSound() {
+  if (!audioCtx || !audioBuffer) {
+    // Fallback: system beep via oscillator
+    const ctx = new AudioContext();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.frequency.value = 528;
+    osc.type = 'sine';
+    gain.gain.setValueAtTime(0.5, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 1.2);
+    osc.start();
+    osc.stop(ctx.currentTime + 1.2);
+    return;
+  }
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  const src = audioCtx.createBufferSource();
+  src.buffer = audioBuffer;
+  src.connect(audioCtx.destination);
+  src.start();
+}
+
+// Init
+buildPills('interval-pills', INTERVALS, selInterval, v => {
+  selInterval = v;
+  if (!running) { totalSecs = parseSecs(v); remaining = totalSecs; updateDisplay(); }
+});
+buildPills('pause-pills', PAUSES, selPause, v => { selPause = v; });
+totalSecs = parseSecs(selInterval);
+remaining = totalSecs;
+updateDisplay();
+
+// Service Worker registration
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
